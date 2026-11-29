@@ -79,10 +79,11 @@ const SCALE = [
   ["#a04040", 200],
 ] as const;
 
+// Badge label shown next to "Ask Aira".
+// "groq" is mapped to Gemini so the badge never shows the old provider name.
 const PROVIDER_NAME: Record<string, string> = {
   gemini: "Google Gemini",
-  groq: "Groq",
-  grok: "xAI Grok",
+  groq: "Google Gemini",
 };
 
 /** Formats Open-Meteo city-local ISO strings ("YYYY-MM-DDTHH:MM") without browser timezone drift. */
@@ -732,7 +733,7 @@ export default function Page() {
                 </CardTitle>
                 {latestProvider && (
                   <span className="rounded-full border px-2.5 py-0.5 text-[11px] text-muted-foreground">
-                    {PROVIDER_NAME[latestProvider] ?? latestProvider}
+                    {PROVIDER_NAME[latestProvider.toLowerCase()] ?? latestProvider}
                   </span>
                 )}
               </div>

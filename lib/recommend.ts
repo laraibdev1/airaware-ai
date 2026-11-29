@@ -12,120 +12,176 @@ export type ProfileOpts = {
   hasPurifier?: boolean;
 };
 
-/** Rule-based guidance keyed to US AQI bands and household profile. General precautions only, not medical advice. */
-export function recommend(aqi: number | null, groups: Group[], profile?: ProfileOpts): Tip[] {
+export function recommend(
+  aqi: number | null,
+  groups: Group[],
+  profile?: ProfileOpts
+): Tip[] {
   if (aqi == null) return [];
-  const vulnerable = groups.some((g) => g !== "adults");
+
+  const selected = groups.map((g) => String(g).toLowerCase());
+  const has = (...names: string[]) =>
+    selected.some((g) => names.some((name) => g.includes(name)));
+
+  const children = has("child", "kid");
+  const elderly = has("elder", "senior", "older");
+  const sensitive = has("sensitive", "respiratory", "heart");
+  const adults = has("adult");
+
+  const vulnerable = children || elderly || sensitive;
   const commute = profile?.commute ?? "public";
   const hasPurifier = profile?.hasPurifier ?? false;
-  const t: Tip[] = [];
 
+  const tips: Tip[] = [];
+
+  // OUTDOOR GUIDANCE
   if (aqi <= 50) {
-    t.push({
-      area: "Outdoors",
-      text: "Normal outdoor activity is fine. Good day for walking or cycling to school and work.",
-      why: "Air quality is in the lowest-risk band.",
-    });
-    t.push({
-      area: "Indoors",
-      text: "Open windows for 10–15 minutes to refresh indoor air.",
-      why: "Outdoor air is cleaner than typical indoor air today.",
-    });
-  } else if (aqi <= 100) {
-    t.push({
-      area: "Outdoors",
-      text: "Most people can stay active. Choose parks or quieter side streets over main roads.",
-      why: "Traffic corridors add local particulates and NO₂ on top of the city reading.",
-      impact: "Est. ~20–40% lower roadside PM2.5 exposure off main arterials.",
-    });
-    t.push({
-      area: "Indoors",
-      text: "Ventilate briefly around midday, away from morning and evening rush hours.",
-      why: "Roadside levels peak during commute hours.",
-    });
-  } else if (aqi <= 150) {
-    t.push({
+    tips.push({
       area: "Outdoors",
       text: vulnerable
-        ? "Keep outdoor play and walks short for your household, and aim for the cleanest forecast window."
-        : "Shorten intense outdoor workouts and move cardio indoors.",
-      why: "Faster breathing draws fine particles deeper into the lungs.",
+        ? "Air quality is good. Normal outdoor activities are suitable for your household; children can play outside and older adults can enjoy walks."
+        : "Normal outdoor activity is fine. Good conditions for walking, cycling, and outdoor exercise.",
+      why: "The AQI is in the Good category.",
     });
-    t.push({
-      area: "Indoors",
-      text: hasPurifier
-        ? "Close windows in the evening and run your HEPA purifier on medium-high in the main living room."
-        : "Close windows in the evening, wet-mop floors instead of dry sweeping, and run kitchen/bath exhaust fans when cooking.",
-      why: "Evening temperature inversions trap pollutants near ground level and indoor dust adds to smog.",
-      impact: hasPurifier
-        ? "Est. ~50–80% indoor PM2.5 reduction in a closed room."
-        : "Est. lowers resuspended dust without requiring a purifier.",
+  } else if (aqi <= 100) {
+    tips.push({
+      area: "Outdoors",
+      text: children
+        ? "Children can generally play outdoors, but choose parks and open spaces away from busy roads."
+        : elderly
+          ? "Older adults can generally continue normal activities. Prefer quieter walking routes away from heavy traffic."
+          : sensitive
+            ? "Most people can remain active. If anyone in your household notices coughing or irritation, reduce prolonged outdoor exertion."
+            : "Most people can stay active. Choose parks or quieter side streets over main roads.",
+      why: "Air quality is Moderate. Traffic corridors can have higher pollution than the city-wide AQI reading.",
+    });
+  } else if (aqi <= 150) {
+    tips.push({
+      area: "Outdoors",
+      text: vulnerable
+        ? "Reduce prolonged outdoor activity. Keep children's outdoor play and older adults' walks shorter, and avoid strenuous activity for sensitive household members."
+        : "Shorten intense outdoor workouts and move cardio indoors.",
+      why: "At this AQI, sensitive people may experience health effects. Strenuous activity increases the amount of polluted air inhaled.",
     });
   } else {
-    t.push({
+    tips.push({
       area: "Outdoors",
-      text: "Avoid outdoor exercise. Limit non-essential trips, and wear a snug N95/FFP2 mask outside.",
-      why: "At this level, even healthy adults can experience airway irritation.",
-      impact: "Est. 90%+ particle filtration when an N95/FFP2 seals properly.",
+      text: "Avoid outdoor exercise and limit non-essential trips. If going outside is unavoidable, wear a well-fitting N95 or FFP2 mask.",
+      why: "Very poor air quality can affect everyone, not only sensitive groups.",
+      impact: "A properly fitted N95/FFP2 helps filter airborne particles.",
     });
-    t.push({
-      area: "Indoors",
-      text: hasPurifier
-        ? "Seal window gaps, keep your HEPA purifier running continuously, and avoid frying, incense, and candles."
-        : "Seal door/window gaps with damp cloths or tape, wet-wipe surfaces, avoid incense/candles, and consider a DIY box-fan MERV-13 filter.",
-      why: "Indoor smoke and cooking particles compound outdoor smog that leaks inside.",
-    });
-    if (vulnerable) {
-      t.push({
-        area: "Indoors",
-        text: "Keep children, older relatives, and sensitive people indoors; follow their doctor's guidance for any respiratory or heart condition.",
-        why: "These groups are affected earlier and more strongly by fine particulates.",
-      });
-    }
   }
 
+  // HOUSEHOLD-SPECIFIC GUIDANCE
+  if (children) {
+    tips.push({
+      area: "Indoors",
+      text:
+        aqi > 100
+          ? "Keep children indoors during high-pollution periods. Choose indoor games instead of outdoor sports."
+          : "Keep children's play areas away from open windows facing busy roads.",
+      why: "Children may be more exposed during outdoor play because they are physically active and breathe faster.",
+    });
+  }
+
+  if (elderly) {
+    tips.push({
+      area: "Indoors",
+      text:
+        aqi > 100
+          ? "Help older family members avoid outdoor exertion and unnecessary trips until air quality improves."
+          : "Keep indoor spaces comfortable and ventilate when outdoor air is relatively clean.",
+      why: "Older adults may be more sensitive to the effects of air pollution.",
+    });
+  }
+
+  if (sensitive) {
+    tips.push({
+      area: "Indoors",
+      text:
+        aqi > 100
+          ? "Sensitive household members should reduce exposure, keep prescribed medicines accessible, and follow their clinician's existing advice."
+          : "Watch for symptoms such as coughing, wheezing, or irritation during periods of increased pollution.",
+      why: "People with existing respiratory or heart sensitivities may react at lower pollution levels.",
+    });
+  }
+
+  if (adults && !vulnerable) {
+    tips.push({
+      area: "Indoors",
+      text:
+        aqi > 100
+          ? "Move workouts indoors and avoid activities that create extra indoor smoke or dust."
+          : "Maintain normal routines and avoid adding unnecessary indoor smoke or dust.",
+      why: "Reducing avoidable particle sources helps keep indoor air cleaner.",
+    });
+  }
+
+  // INDOOR AIR / PURIFIER
+  if (hasPurifier) {
+    tips.push({
+      area: "Indoors",
+      text:
+        aqi > 100
+          ? "Close outside-facing windows during polluted periods and run your HEPA purifier in the room where your household spends the most time."
+          : "Use your purifier in occupied rooms when needed, and ventilate briefly when outdoor air is clean.",
+      why: "A HEPA purifier can reduce airborne particles in a suitable, properly sized room.",
+    });
+  } else {
+    tips.push({
+      area: "Indoors",
+      text:
+        aqi > 100
+          ? "Keep windows closed during polluted periods, wet-mop floors, wipe surfaces with a damp cloth, and avoid incense, candles, and indoor smoking."
+          : "Ventilate when outdoor air is cleaner. Wet-mop or damp-dust instead of stirring up dust.",
+      why: "Reducing outdoor air entry during polluted periods and avoiding indoor particle sources can improve indoor air.",
+    });
+  }
+
+  // COMMUTE
   if (commute === "car") {
-    t.push({
+    tips.push({
       area: "Commute",
       text:
         aqi > 150
-          ? "Set car ventilation to recirculate in heavy traffic, and carpool or switch to metro/bus for regular trips."
-          : "Carpool or switch short solo car trips to metro, bus, walking, or cycling.",
-      why: "Tailpipe exhaust drives urban PM2.5 and NO₂ spikes.",
-      impact: "Est. ~50–75% lower per-person commute emissions via transit or carpooling.",
+          ? "Keep car windows closed and use recirculation in heavy traffic. Avoid unnecessary trips."
+          : "Avoid idling in traffic. Keep windows closed near heavy traffic and consider carpooling.",
+      why: "Vehicle exhaust and roadside pollution can increase exposure during commutes.",
     });
   } else if (commute === "walk_cycle") {
-    t.push({
+    tips.push({
       area: "Commute",
       text:
         aqi > 150
-          ? "Switch to metro or closed bus today instead of cycling or long walks, and wear an N95/FFP2 mask."
-          : "Take shaded, low-traffic lanes and avoid idling intersections.",
-      why: "Heavy breathing near traffic multiplies inhaled pollutant dose.",
+          ? "Avoid walking or cycling for non-essential trips. Prefer a closed vehicle or public transport."
+          : aqi > 100
+            ? "Choose a shorter route away from busy roads. Avoid strenuous cycling when pollution is elevated."
+            : "Use quieter streets and avoid standing near idling vehicles or busy intersections.",
+      why: "Breathing rate and proximity to traffic affect the amount of pollution inhaled.",
     });
   } else if (commute === "wfh") {
-    t.push({
+    tips.push({
       area: "Commute",
-      text: "Combine errands into a single off-peak trip during the cleanest window to reduce both exposure and local emissions.",
-      why: "Fewer cold-start vehicle trips lower neighborhood emissions.",
+      text: "Working from home reduces your daily commute exposure. Combine essential errands into one trip during a cleaner period.",
+      why: "Fewer trips mean less time exposed to roadside pollution.",
     });
   } else {
-    t.push({
+    tips.push({
       area: "Commute",
       text:
         aqi > 150
-          ? "Prefer metro or closed bus over open-air rides, and wear an N95/FFP2 mask in transit hubs."
-          : "Public transit and shared rides keep per-person urban emissions low.",
-      why: "Fewer private vehicles on the road lowers local exhaust buildup.",
-      impact: "Est. ~50–75% lower per-passenger emissions vs. driving alone.",
+          ? "Prefer a closed bus or metro over open-air transport. Avoid waiting beside busy roads."
+          : "Use public transport or shared rides where practical. Wait away from idling vehicles.",
+      why: "Reducing time beside traffic can lower exposure to roadside emissions.",
     });
   }
 
-  t.push({
+  // ENERGY
+  tips.push({
     area: "Energy",
-    text: "Avoid burning wood, trash, or coal for warmth. Layer clothing, draught-proof doors, and use efficient electric heating.",
-    why: "Open biomass and waste burning is a major winter source of PM2.5.",
+    text: "Avoid burning wood, trash, or coal. Use cleaner heating and cooking methods, and switch off unused electrical appliances.",
+    why: "Open burning releases fine particles and contributes to local air pollution.",
   });
 
-  return t;
+  return tips;
 }

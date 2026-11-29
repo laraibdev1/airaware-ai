@@ -2,7 +2,7 @@
 @layer base {
   :root{--background:150 22% 5%;--foreground:140 18% 94%;--card:150 16% 8.5%;--border:150 10% 16%;--muted:150 12% 12%;--muted-foreground:145 8% 62%;--primary:142 52% 56%;--primary-foreground:150 30% 7%;--ring:142 52% 56%}
   *{border-color:hsl(var(--border))}
-  body{background:hsl(var(--background));color:hsl(var(--foreground));-webkit-font-smoothing:antialiased}
+  body{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:hsl(var(--background));color:hsl(var(--foreground));-webkit-font-smoothing:antialiased}
   :focus-visible{outline:2px solid hsl(var(--ring));outline-offset:2px}
   input:-webkit-autofill{-webkit-box-shadow:0 0 0 40px hsl(var(--muted)) inset;-webkit-text-fill-color:hsl(var(--foreground))}
 }
